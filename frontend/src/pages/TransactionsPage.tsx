@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { transactionsApi, categoriesApi, instrumentsApi } from '../api'
+import api from '../api/client'
 import {
   Search, Filter, ChevronLeft, ChevronRight, Eye, Edit2, Trash2,
-  Plus, Download, X, Check
+  Plus, Download, X, Check, Users
 } from 'lucide-react'
 import { formatCurrency, formatDate, txTypeColors, txTypeLabels, channelLabels } from '../utils'
 import type { Transaction } from '../types'
@@ -14,6 +15,19 @@ const REVIEW_STATUS_STYLE: Record<string, any> = {
   REVIEWED: { background: 'rgba(16,185,129,0.15)', color: '#10b981', label: 'Reviewed' },
   AUTO_ACCEPTED: { background: 'rgba(99,102,241,0.15)', color: '#818cf8', label: 'Auto' },
 }
+
+const RELATIONSHIP_OPTIONS = [
+  { value: 'Wife',    icon: '👩', label: 'Wife' },
+  { value: 'Husband', icon: '👨', label: 'Husband' },
+  { value: 'Son',     icon: '👦', label: 'Son' },
+  { value: 'Daughter',icon: '👧', label: 'Daughter' },
+  { value: 'Father',  icon: '👴', label: 'Father' },
+  { value: 'Mother',  icon: '👵', label: 'Mother' },
+  { value: 'Brother', icon: '👦‍👦', label: 'Brother' },
+  { value: 'Sister',  icon: '👧‍👧', label: 'Sister' },
+  { value: 'Friend',  icon: '🤝', label: 'Friend' },
+  { value: 'Other',   icon: '👤', label: 'Other' },
+]
 
 export default function TransactionsPage() {
   const [page, setPage] = useState(1)
@@ -26,6 +40,8 @@ export default function TransactionsPage() {
   const [filterIncluded, setFilterIncluded] = useState<string>('')
   const [selectedTxn, setSelectedTxn] = useState<Transaction | null>(null)
   const [showFilters, setShowFilters] = useState(false)
+  const [filterFamily, setFilterFamily] = useState<string>('')
+  const [familyPickerTxn, setFamilyPickerTxn] = useState<any | null>(null)
   const qc = useQueryClient()
   const now = new Date()
 
@@ -37,6 +53,7 @@ export default function TransactionsPage() {
     transaction_type: filterType || undefined,
     payment_channel: filterChannel || undefined,
     is_included: filterIncluded === '' ? undefined : filterIncluded === 'true',
+    is_family: filterFamily === '' ? undefined : filterFamily === 'true',
   }
 
   const { data, isLoading } = useQuery({
@@ -56,6 +73,20 @@ export default function TransactionsPage() {
       qc.invalidateQueries({ queryKey: ['analytics-overview'] })
       toast.success('Category updated (system will learn this for future)')
     },
+  })
+
+  const familyMutation = useMutation({
+    mutationFn: async ({ transaction_id, is_family }: { transaction_id: number; is_family: boolean }) => {
+      const res = await api.post('/family/classify', { transaction_id, is_family })
+      return res.data
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ['transactions'] })
+      toast.success(data.is_family
+        ? `Marked as family 👨‍👩‍👧 — ${data.pattern_learned} will be auto-tagged in future imports`
+        : 'Removed family tag')
+    },
+    onError: () => toast.error('Failed to classify'),
   })
 
   const deleteMutation = useMutation({
@@ -137,9 +168,16 @@ export default function TransactionsPage() {
             <option value="true">Included</option>
             <option value="false">Excluded</option>
           </select>
+          <select className="input" style={{ width: 'auto', flex: 1, minWidth: 140 }}
+            value={filterFamily}
+            onChange={e => { setFilterFamily(e.target.value); setPage(1) }}>
+            <option value="">All Transactions</option>
+            <option value="true">👨‍👩‍👧 Family Only</option>
+            <option value="false">Non-Family Only</option>
+          </select>
           <button className="btn btn-ghost" style={{ padding: '8px 12px' }} onClick={() => {
             setFilterYear(undefined); setFilterMonth(undefined); setFilterCategory(undefined);
-            setFilterType(''); setFilterChannel(''); setFilterIncluded(''); setPage(1);
+            setFilterType(''); setFilterChannel(''); setFilterIncluded(''); setFilterFamily(''); setPage(1);
           }}>
             <X size={14} /> Clear
           </button>
@@ -160,6 +198,7 @@ export default function TransactionsPage() {
               <th style={{ textAlign: 'right' }}>Amount</th>
               <th>Status</th>
               <th>Source</th>
+              <th>Family</th>
               <th></th>
             </tr>
           </thead>
@@ -190,6 +229,11 @@ export default function TransactionsPage() {
                     </div>
                     {t.merchant_normalized && t.merchant_normalized !== t.merchant && (
                       <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{t.merchant_normalized}</div>
+                    )}
+                    {(t as any).is_family && (
+                      <span style={{ fontSize: '0.65rem', background: 'rgba(139,92,246,0.2)', color: '#a78bfa', padding: '1px 6px', borderRadius: 10, marginTop: 2, display: 'inline-block' }}>
+                        👨‍👩‍👧 {(t as any).family_label || 'Family'}
+                      </span>
                     )}
                   </td>
                   <td>
@@ -259,6 +303,22 @@ export default function TransactionsPage() {
                       {t.source_type || 'Manual'}
                     </span>
                   </td>
+                  <td onClick={e => e.stopPropagation()}>
+                    <button
+                      title={(t as any).is_family ? `${(t as any).family_label || 'Family'} — click to change` : 'Tag as family member'}
+                      onClick={() => setFamilyPickerTxn(t)}
+                      style={{
+                        background: (t as any).is_family ? 'rgba(139,92,246,0.2)' : 'rgba(255,255,255,0.05)',
+                        border: `1px solid ${(t as any).is_family ? 'rgba(139,92,246,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                        color: (t as any).is_family ? '#a78bfa' : '#475569',
+                        borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontSize: '0.75rem',
+                        transition: 'all 0.15s', whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <Users size={11} style={{ display: 'inline', marginRight: 3 }} />
+                      {(t as any).is_family ? ((t as any).family_label || 'Family') : 'Tag'}
+                    </button>
+                  </td>
                   <td>
                     <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
                       <button
@@ -305,6 +365,90 @@ export default function TransactionsPage() {
           onDelete={(id: number) => deleteMutation.mutate(id)}
         />
       )}
+
+      {/* Family Picker Modal */}
+      {familyPickerTxn && (
+        <FamilyPickerModal
+          transaction={familyPickerTxn}
+          onClose={() => setFamilyPickerTxn(null)}
+          onSave={(rel: string) => {
+            if (rel === 'NONE') {
+              familyMutation.mutate({ transaction_id: familyPickerTxn.id, is_family: false })
+            } else {
+              // The API takes is_family=true and relationship=rel
+              api.post('/family/classify', {
+                transaction_id: familyPickerTxn.id,
+                is_family: true,
+                relationship: rel
+              }).then(() => {
+                qc.invalidateQueries({ queryKey: ['transactions'] })
+                toast.success(`Marked as family 👨‍👩‍👧 — ${rel} will be auto-tagged in future imports`)
+              }).catch(() => toast.error('Failed to classify'))
+            }
+            setFamilyPickerTxn(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function FamilyPickerModal({ transaction: t, onClose, onSave }: any) {
+  const [selectedRel, setSelectedRel] = useState(t.is_family ? (t.family_label || 'Other') : '')
+  
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="glass-card" style={{ width: '100%', maxWidth: 400, padding: 24, position: 'relative' }}
+        onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'white', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Users size={18} style={{ color: '#a78bfa' }} />
+            Family Classification
+          </h2>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer' }}>
+            <X size={18} />
+          </button>
+        </div>
+        
+        <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 16 }}>
+          Who is <strong style={{ color: '#e2e8f0' }}>{t.merchant_normalized || t.merchant}</strong>? 
+          Future transactions with this account will be automatically classified.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 20 }}>
+          {RELATIONSHIP_OPTIONS.map(rel => (
+            <button
+              key={rel.value}
+              onClick={() => setSelectedRel(rel.value)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 8, padding: '10px',
+                background: selectedRel === rel.value ? 'rgba(139,92,246,0.2)' : 'rgba(15,23,42,0.4)',
+                border: `1px solid ${selectedRel === rel.value ? '#a78bfa' : 'rgba(255,255,255,0.05)'}`,
+                color: selectedRel === rel.value ? '#c4b5fd' : '#cbd5e1',
+                borderRadius: 8, cursor: 'pointer', textAlign: 'left',
+                transition: 'all 0.15s'
+              }}
+            >
+              <span style={{ fontSize: '1.2rem' }}>{rel.icon}</span>
+              <span style={{ fontSize: '0.85rem', fontWeight: 500 }}>{rel.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-3">
+          <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => onSave('NONE')}>
+            Remove Tag
+          </button>
+          <button
+            className="btn btn-primary"
+            style={{ flex: 1, opacity: selectedRel ? 1 : 0.5 }}
+            disabled={!selectedRel}
+            onClick={() => onSave(selectedRel)}
+          >
+            Save
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

@@ -178,6 +178,11 @@ async def upload_statement(
     user_rules = db.query(CategoryRule).filter(CategoryRule.user_id == current_user.id).all()
     rule_map = {r.merchant_pattern: r.category_id for r in user_rules}
 
+    # Fetch family rules
+    from app.models.family_rule import FamilyRule
+    family_rules = db.query(FamilyRule).filter(FamilyRule.user_id == current_user.id).all()
+    family_map = {r.account_pattern: r.is_family for r in family_rules}
+
     for txn in transactions:
         if txn.is_excluded:
             continue
@@ -218,6 +223,7 @@ async def upload_statement(
                 category_id=rule_map.get(txn.merchant_normalized) or cat_map.get(txn.category) or cat_map.get("Other"),
                 is_expense=txn.is_debit,
                 is_included_in_spending=txn.is_debit and not txn.is_excluded,
+                is_family=family_map.get(txn.merchant_normalized, False),
                 source=f"statement:{record.id}",
                 source_type=SourceType.PDF,
                 source_file_name=filename,

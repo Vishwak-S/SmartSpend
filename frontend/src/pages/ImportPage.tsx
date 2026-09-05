@@ -44,6 +44,17 @@ const FILE_FORMATS = [
     supportsPassword: false,
     accept: '.csv',
     color: '#f59e0b',
+    source: 'csv',
+  },
+  {
+    ext: ['pdf'],
+    icon: '🟢',
+    label: 'Google Pay PDF',
+    desc: 'Transaction history PDF from Google Pay — no password needed',
+    supportsPassword: false,
+    accept: '.pdf',
+    color: '#34d399',
+    source: 'gpay',
   },
 ]
 
@@ -127,11 +138,12 @@ export default function ImportPage() {
     },
   })
 
-  const handleFile = useCallback((file: File) => {
+  const handleFile = useCallback((file: File, forcedSource?: string) => {
     setSelectedFile(file)
     setNeedsPassword(false)
     setPassword('')
     setResult(null)
+    if (forcedSource !== undefined) setSource(forcedSource)
     setStep('configure')
   }, [])
 
@@ -139,7 +151,7 @@ export default function ImportPage() {
     e.preventDefault()
     setDragOver(false)
     const file = e.dataTransfer.files[0]
-    if (file) handleFile(file)
+    if (file) handleFile(file, '')
   }, [handleFile])
 
   const handleUpload = () => {
@@ -267,7 +279,7 @@ export default function ImportPage() {
                   el.accept = f.accept
                   el.onchange = (ev) => {
                     const file = (ev.target as HTMLInputElement).files?.[0]
-                    if (file) handleFile(file)
+                    if (file) handleFile(file, (f as any).source || '')
                   }
                   el.click()
                 }}
@@ -330,8 +342,21 @@ export default function ImportPage() {
             </button>
           </div>
 
-          {/* Password field for PDFs */}
-          {isPDF(selectedFile) && (
+          {/* Google Pay info banner */}
+          {source === 'gpay' && (
+            <div style={{
+              marginBottom: 16, padding: '10px 14px',
+              background: 'rgba(52,211,153,0.1)', borderRadius: 8,
+              border: '1px solid rgba(52,211,153,0.3)',
+              display: 'flex', alignItems: 'center', gap: 8,
+              fontSize: '0.8rem', color: '#6ee7b7',
+            }}>
+              🟢 <strong style={{ color: '#34d399' }}>Google Pay PDF detected</strong> — No password required. Just upload and we'll parse your transaction history.
+            </div>
+          )}
+
+          {/* Password field — only for PDFs that are NOT Google Pay */}
+          {isPDF(selectedFile) && source !== 'gpay' && (
             <div style={{ marginBottom: 20 }}>
               <label style={{ fontSize: '0.8rem', color: '#94a3b8', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                 <Lock size={13} style={{ color: '#f59e0b' }} />

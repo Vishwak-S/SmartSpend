@@ -69,6 +69,8 @@ class Transaction(Base):
     is_internal_transfer = Column(Boolean, default=False)
     is_expense = Column(Boolean, default=False)
     is_included_in_spending = Column(Boolean, default=False)
+    is_family = Column(Boolean, default=False, nullable=False)
+    family_label = Column(String(100), nullable=True)   # e.g. "Wife", "Son", "Brother"
     source = Column(String(255), nullable=True)
     source_type = Column(SAEnum(SourceType), nullable=True)
     source_file_name = Column(String(512), nullable=True)

@@ -10,6 +10,7 @@ from app.models.financial_instrument import FinancialInstrument
 from app.models.transaction import Transaction
 from app.models.category import Category, DEFAULT_CATEGORIES
 from app.models.category_rule import CategoryRule
+from app.models.family_rule import FamilyRule
 from app.models.import_record import ImportRecord
 
 # Create all tables in the engine

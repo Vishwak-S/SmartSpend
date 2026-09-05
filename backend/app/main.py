@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from app.core.config import settings
 from app.database.connection import Base, engine
-from app.api.routes import auth, transactions, instruments, categories, analytics, sms, review, export, statements
+from app.api.routes import auth, transactions, instruments, categories, analytics, sms, review, export, statements, family
 
 # Import all models so SQLAlchemy creates tables
 from app.models import *  # noqa
@@ -41,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(review.review_router)
     app.include_router(export.router)
     app.include_router(statements.router)
+    app.include_router(family.router)
 
     @app.get("/api/health")
     async def health():

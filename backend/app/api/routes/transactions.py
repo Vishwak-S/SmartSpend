@@ -72,6 +72,8 @@ def transaction_to_dict(t: Transaction) -> dict:
         "is_internal_transfer": t.is_internal_transfer,
         "is_expense": t.is_expense,
         "is_included_in_spending": t.is_included_in_spending,
+        "is_family": t.is_family,
+        "family_label": t.family_label,
         "source_type": t.source_type,
         "source_file_name": t.source_file_name,
         "parser_confidence": t.parser_confidence,
@@ -96,6 +98,7 @@ async def list_transactions(
     payment_channel: Optional[str] = None,
     source_type: Optional[str] = None,
     is_included: Optional[bool] = None,
+    is_family: Optional[bool] = None,
     needs_review: Optional[bool] = None,
     search: Optional[str] = None,
     sort_by: str = "transaction_date",
@@ -134,6 +137,8 @@ async def list_transactions(
         query = query.filter(Transaction.source_type == source_type)
     if is_included is not None:
         query = query.filter(Transaction.is_included_in_spending == is_included)
+    if is_family is not None:
+        query = query.filter(Transaction.is_family == is_family)
     if needs_review:
         query = query.filter(Transaction.review_status == ReviewStatus.PENDING)
     if search:
